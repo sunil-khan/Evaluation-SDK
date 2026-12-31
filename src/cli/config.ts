@@ -45,14 +45,20 @@ export function defineConfig(config: CliConfig): CliConfig {
   return config;
 }
 
-interface ResolveOptions {
-  cwd: string;
-  configPath?: string | undefined;
+export interface ResolveOptions {
+  /** Values loaded from the config file, if any. */
+  fileConfig?: Partial<CliConfig> | undefined;
   flags?:
     | Partial<
         Pick<
           ResolvedConfig,
-          "reporter" | "verbose" | "threshold" | "output" | "failOnError" | "baseline" | "regressionTolerance"
+          | "reporter"
+          | "verbose"
+          | "threshold"
+          | "output"
+          | "failOnError"
+          | "baseline"
+          | "regressionTolerance"
         >
       >
     | undefined;
@@ -60,7 +66,19 @@ interface ResolveOptions {
 
 const CONFIG_FILENAMES = ["evalkit.config.ts", "evalkit.config.js"];
 
-function findConfigFile(cwd: string): string | undefined {
+/**
+ * Locates the config file. An explicit path must exist; otherwise the default
+ * filenames are looked up in `cwd`, and undefined is returned if none exist.
+ */
+export function findConfigFile(cwd: string, configPath?: string): string | undefined {
+  if (configPath) {
+    const explicitPath = path.resolve(cwd, configPath);
+    if (!fs.existsSync(explicitPath)) {
+      throw new Error(`Config file not found: ${configPath}`);
+    }
+    return explicitPath;
+  }
+
   for (const name of CONFIG_FILENAMES) {
     const fullPath = path.resolve(cwd, name);
     if (fs.existsSync(fullPath)) {
@@ -70,45 +88,32 @@ function findConfigFile(cwd: string): string | undefined {
   return undefined;
 }
 
+/** True for a number in 0..1. NaN (e.g. from `--threshold abc`) is rejected. */
+function isRate(value: number): boolean {
+  return value >= 0 && value <= 1;
+}
+
 /**
  * Resolves CLI configuration from config file + CLI flags.
  * CLI flags take precedence over config file values.
  */
-export function resolveConfig(options: ResolveOptions): ResolvedConfig {
-  const { cwd, configPath, flags = {} } = options;
+export function resolveConfig(options: ResolveOptions = {}): ResolvedConfig {
+  const { fileConfig = {}, flags = {} } = options;
 
-  const fileConfig: Partial<CliConfig> = {};
-
-  if (configPath) {
-    if (!fs.existsSync(configPath)) {
-      throw new Error(`Config file not found: ${configPath}`);
-    }
-    // Config file loading handled by jiti at runtime — for now use defaults
-    // The run command will load the config file via jiti
-  } else {
-    const found = findConfigFile(cwd);
-    if (found) {
-      // Will be loaded by jiti at runtime
-      void found;
-    }
-  }
-
-  // Validate flags
+  // Validate merged values
   const reporter = flags.reporter ?? fileConfig.reporter ?? "console";
   if (reporter !== "console" && reporter !== "json") {
     throw new Error(`Unknown reporter "${reporter}". Available: console, json`);
   }
 
   const threshold = flags.threshold ?? fileConfig.threshold;
-  if (threshold !== undefined && (threshold < 0 || threshold > 1)) {
+  if (threshold !== undefined && !isRate(threshold)) {
     throw new Error(`Threshold must be a number between 0 and 1. Got: ${threshold}`);
   }
 
   const regressionTolerance = flags.regressionTolerance ?? fileConfig.regressionTolerance;
-  if (regressionTolerance !== undefined && (regressionTolerance < 0 || regressionTolerance > 1)) {
-    throw new Error(
-      `Regression tolerance must be between 0 and 1. Got: ${regressionTolerance}`,
-    );
+  if (regressionTolerance !== undefined && !isRate(regressionTolerance)) {
+    throw new Error(`Regression tolerance must be between 0 and 1. Got: ${regressionTolerance}`);
   }
 
   return {

@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
-import { resolveConfig } from "./config.js";
-import { loadSuiteFile, resolveSuiteFiles } from "./loader.js";
-import { printSummary, runCommand } from "./run.js";
+import { findConfigFile, type ResolveOptions, resolveConfig } from "./config.js";
+import { loadConfigFile, loadSuiteFile, resolveSuiteFiles } from "./loader.js";
+import { runCommand } from "./run.js";
 
 interface ParsedArgs {
   command: "run" | "help" | "version";
@@ -41,10 +41,10 @@ export function parseCliArgs(args: string[]): ParsedArgs {
     options: {
       config: { type: "string", short: "c" },
       reporter: { type: "string", short: "r" },
-      verbose: { type: "boolean", short: "v", default: false },
+      verbose: { type: "boolean", short: "v" },
       threshold: { type: "string", short: "t" },
       output: { type: "string", short: "o" },
-      "fail-on-error": { type: "boolean", default: false },
+      "fail-on-error": { type: "boolean" },
       baseline: { type: "string", short: "b" },
       "regression-tolerance": { type: "string" },
     },
@@ -82,7 +82,10 @@ Options:
   -v, --verbose            Verbose console output
   -t, --threshold <n>      Minimum pass rate 0..1, exit 1 if below
   -o, --output <path>      JSON output file path
-      --fail-on-error      Exit 1 on scorer errors
+      --fail-on-error      Exit 2 on scorer errors
+  -b, --baseline <path>    Baseline report JSON, exit 1 on regression
+      --regression-tolerance <n>
+                           Allowed drop vs baseline 0..1 (default: 0)
   -h, --help               Show this help
       --version            Show version
 
@@ -91,7 +94,7 @@ Examples:
   evalkit run "./suites/**/*.ts" --threshold 0.8
   evalkit run --config evalkit.config.ts --reporter json
 `;
-  process.stdout.write(help.trim() + "\n");
+  process.stdout.write(`${help.trim()}\n`);
 }
 
 function printVersion(): void {
@@ -122,10 +125,8 @@ function printVersion(): void {
   process.stdout.write(`evalkit v${version}\n`);
 }
 
-function buildResolveFlags(
-  flags: ParsedArgs["flags"],
-): Parameters<typeof resolveConfig>[0]["flags"] {
-  const out: Parameters<typeof resolveConfig>[0]["flags"] = {};
+function buildResolveFlags(flags: ParsedArgs["flags"]): ResolveOptions["flags"] {
+  const out: ResolveOptions["flags"] = {};
   if (flags.reporter !== undefined) out.reporter = flags.reporter as "console" | "json";
   if (flags.verbose !== undefined) out.verbose = flags.verbose;
   if (flags.threshold !== undefined) out.threshold = flags.threshold;
@@ -153,9 +154,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
 
   // Run command
   try {
+    const configFile = findConfigFile(process.cwd(), parsed.flags.config);
     const config = resolveConfig({
-      cwd: process.cwd(),
-      configPath: parsed.flags.config,
+      fileConfig: configFile ? await loadConfigFile(configFile) : undefined,
       flags: buildResolveFlags(parsed.flags),
     });
 
@@ -189,12 +190,6 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
       suites: allSuites as Array<{ run(): Promise<import("../types.js").Report> }>,
       config,
     });
-
-    // Print aggregate summary for multi-suite console runs
-    if (allSuites.length > 1 && config.reporter === "console") {
-      // Individual suite summaries already printed by consoleReporter
-      // printSummary provides an optional aggregate view
-    }
 
     process.exitCode = exitCode;
   } catch (err) {

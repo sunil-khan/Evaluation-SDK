@@ -84,4 +84,10 @@ describe("parseCliArgs", () => {
     const result = parseCliArgs(["run", "./suite.ts"]);
     expect(result.flags.regressionTolerance).toBeUndefined();
   });
+
+  it("leaves boolean flags undefined when not given, so config values apply", () => {
+    const result = parseCliArgs(["run", "./suite.ts"]);
+    expect(result.flags.verbose).toBeUndefined();
+    expect(result.flags.failOnError).toBeUndefined();
+  });
 });

@@ -190,12 +190,8 @@ describe("compareReports", () => {
     });
 
     it("does not flag fail → pass as regression", () => {
-      const baseline = makeReport([
-        { id: "c1", passed: false, scores: { s: 0.0 } },
-      ]);
-      const current = makeReport([
-        { id: "c1", passed: true, scores: { s: 1.0 } },
-      ]);
+      const baseline = makeReport([{ id: "c1", passed: false, scores: { s: 0.0 } }]);
+      const current = makeReport([{ id: "c1", passed: true, scores: { s: 1.0 } }]);
       const result = compareReports(current, baseline);
       expect(result.flippedCases).toHaveLength(0);
       expect(result.regressed).toBe(false);
@@ -236,24 +232,16 @@ describe("compareReports", () => {
     });
 
     it("scorer improvement does not cause regression", () => {
-      const baseline = makeReport([
-        { id: "c1", passed: true, scores: { s: 0.6 } },
-      ]);
-      const current = makeReport([
-        { id: "c1", passed: true, scores: { s: 0.9 } },
-      ]);
+      const baseline = makeReport([{ id: "c1", passed: true, scores: { s: 0.6 } }]);
+      const current = makeReport([{ id: "c1", passed: true, scores: { s: 0.9 } }]);
       const result = compareReports(current, baseline);
       expect(result.scorerChanges.s?.regressed).toBe(false);
       expect(result.regressed).toBe(false);
     });
 
     it("scorer drop within tolerance is not a regression", () => {
-      const baseline = makeReport([
-        { id: "c1", passed: true, scores: { s: 0.85 } },
-      ]);
-      const current = makeReport([
-        { id: "c1", passed: true, scores: { s: 0.84 } },
-      ]);
+      const baseline = makeReport([{ id: "c1", passed: true, scores: { s: 0.85 } }]);
+      const current = makeReport([{ id: "c1", passed: true, scores: { s: 0.84 } }]);
       // Drop is 0.01, tolerance is 0.02 — no regression
       const result = compareReports(current, baseline, { tolerance: 0.02 });
       expect(result.scorerChanges.s?.regressed).toBe(false);

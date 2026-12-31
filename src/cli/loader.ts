@@ -1,5 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { CliConfig } from "./config.js";
+
+const SUITE_EXTENSIONS = new Set([".ts", ".mts", ".js", ".mjs"]);
 
 interface Suite {
   run(): Promise<unknown>;
@@ -64,6 +67,32 @@ export async function loadSuiteFile(filePath: string): Promise<Suite[]> {
 }
 
 /**
+ * Loads an evalkit config file and returns its default export.
+ */
+export async function loadConfigFile(filePath: string): Promise<CliConfig> {
+  const { createJiti } = await import("jiti");
+  const jiti = createJiti(import.meta.url, { interopDefault: true });
+
+  let config: unknown;
+  try {
+    config = await jiti.import(path.resolve(filePath), { default: true });
+  } catch (err) {
+    throw new Error(
+      `Failed to load config file: ${filePath}\n${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  const suites = (config as Partial<CliConfig> | null | undefined)?.suites;
+  if (!Array.isArray(suites) || !suites.every((s) => typeof s === "string")) {
+    throw new Error(
+      `Config file must have a default export with a "suites" string array.\n  File: ${filePath}`,
+    );
+  }
+
+  return config as CliConfig;
+}
+
+/**
  * Resolves file paths from patterns (direct paths or globs).
  * Returns absolute paths to existing files.
  */
@@ -78,32 +107,15 @@ export function resolveSuiteFiles(patterns: string[]): string[] {
       continue;
     }
 
-    // Try glob (Node 22+ fs.globSync)
-    try {
-      const dir = path.dirname(pattern);
-      const globPattern = path.basename(pattern);
-      const resolvedDir = path.resolve(dir);
-
-      if (!fs.existsSync(resolvedDir)) {
-        continue;
+    for (const match of fs.globSync(pattern)) {
+      const matchPath = path.resolve(match);
+      if (
+        SUITE_EXTENSIONS.has(path.extname(matchPath)) &&
+        !matchPath.split(path.sep).includes("node_modules") &&
+        fs.statSync(matchPath).isFile()
+      ) {
+        files.add(matchPath);
       }
-
-      const ext = path.extname(globPattern);
-      const entries = fs.readdirSync(resolvedDir);
-      const matchingFiles = entries
-        .filter((entry) => {
-          if (ext) {
-            return entry.endsWith(ext);
-          }
-          return entry.endsWith(".ts") || entry.endsWith(".js");
-        })
-        .map((entry) => path.join(resolvedDir, entry));
-
-      for (const file of matchingFiles) {
-        files.add(file);
-      }
-    } catch {
-      // Not a valid glob, skip
     }
   }
 
