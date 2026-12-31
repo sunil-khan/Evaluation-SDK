@@ -112,7 +112,10 @@ export function compareReports(
   for (const c of baseline.cases) {
     for (const r of c.results) {
       const existing = baselineScorerTotals.get(r.scorer) ?? { sum: 0, count: 0 };
-      baselineScorerTotals.set(r.scorer, { sum: existing.sum + r.score, count: existing.count + 1 });
+      baselineScorerTotals.set(r.scorer, {
+        sum: existing.sum + r.score,
+        count: existing.count + 1,
+      });
     }
   }
 
@@ -191,7 +194,9 @@ export function formatRegressionSummary(result: RegressionResult): string {
   const prArrow = pr.delta > 0 ? `${GREEN}▲${RESET}` : pr.delta < 0 ? `${RED}▼${RESET}` : "▶";
   const prDeltaStr = `${prArrow} ${Math.abs(pr.delta * 100).toFixed(1)}%`;
   const prStatus = pr.regressed ? `${RED}REGRESSED${RESET}` : `${GREEN}OK${RESET}`;
-  lines.push(`Pass rate: ${prPct(pr.baseline)} → ${prPct(pr.current)} (${prDeltaStr}) — ${prStatus}`);
+  lines.push(
+    `Pass rate: ${prPct(pr.baseline)} → ${prPct(pr.current)} (${prDeltaStr}) — ${prStatus}`,
+  );
 
   // Flipped cases
   if (result.flippedCases.length > 0) {
@@ -214,7 +219,8 @@ export function formatRegressionSummary(result: RegressionResult): string {
     lines.push("");
     lines.push("Scorer changes:");
     for (const [name, change] of scorerEntries) {
-      const arrow = change.delta > 0 ? `${GREEN}▲${RESET}` : change.delta < 0 ? `${RED}▼${RESET}` : "▶";
+      const arrow =
+        change.delta > 0 ? `${GREEN}▲${RESET}` : change.delta < 0 ? `${RED}▼${RESET}` : "▶";
       const deltaStr = `${arrow} ${Math.abs(change.delta).toFixed(2)}`;
       const status = change.regressed ? `${RED}REGRESSED${RESET}` : `${GREEN}OK${RESET}`;
       lines.push(
@@ -226,9 +232,7 @@ export function formatRegressionSummary(result: RegressionResult): string {
   // New / removed cases
   lines.push("");
   const newLabel =
-    result.newCases.length > 0
-      ? `${result.newCases.length} (${result.newCases.join(", ")})`
-      : "0";
+    result.newCases.length > 0 ? `${result.newCases.length} (${result.newCases.join(", ")})` : "0";
   lines.push(`New cases: ${newLabel}`);
 
   if (result.removedCases.length > 0) {

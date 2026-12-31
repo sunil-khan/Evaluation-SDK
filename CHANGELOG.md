@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-31
+
+### Fixed
+- `evalkit.config.ts` is now loaded, both by default and with `--config`.
+- `**` glob patterns now match suite files in nested directories.
+- `--threshold` and `--regression-tolerance` reject non-numeric values.
+- `--help` lists `--baseline` and `--regression-tolerance`.
+- Lint errors that failed the CI lint step.
+- README: Node version, dependency claims, CLI options and roadmap.
+
 ## [0.4.0] - 2026-07-01
 
 ### Added

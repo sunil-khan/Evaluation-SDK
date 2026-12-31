@@ -12,7 +12,7 @@ A small, opinionated, well-typed TypeScript library for evaluating LLM outputs.
 
 Shipping an LLM feature without evaluation is guessing. Most evaluation tooling is either too heavy (full platforms requiring sign-ups and dashboards) or too thin (a single `if output === expected` check that misses the point).
 
-evalkit sits in the middle: **four composable scorers** covering the full evaluation spectrum — deterministic exact match, embedding-based semantic similarity, LLM-as-judge for subjective quality, and composite weighted scoring — packaged as a zero-dependency-at-runtime TypeScript library you drop into any project.
+evalkit sits in the middle: **four composable scorers** covering the full evaluation spectrum — deterministic exact match, embedding-based semantic similarity, LLM-as-judge for subjective quality, and composite weighted scoring — packaged as a lightweight TypeScript library with no provider SDKs you drop into any project.
 
 Key principles:
 
@@ -31,7 +31,7 @@ npm install @sunil-khan/evalkit
 pnpm add @sunil-khan/evalkit
 ```
 
-Requires Node 18+. Core logic is runtime-agnostic (works in Bun, Deno, Edge runtimes).
+Requires Node 22+.
 
 ---
 
@@ -325,7 +325,7 @@ Rubric quality is the largest single factor in judge reliability. A vague rubric
 
 ## Provider adapters
 
-evalkit never imports OpenAI, Anthropic, or any other provider SDK. You implement a small adapter and inject it. This keeps the library dependency-free at runtime and lets you swap providers without changing your evaluation code.
+evalkit never imports OpenAI, Anthropic, or any other provider SDK. You implement a small adapter and inject it. This keeps the library lightweight and lets you swap providers without changing your evaluation code.
 
 ### OpenAI adapter
 
@@ -356,7 +356,7 @@ Both adapters are ~40 lines of straightforward glue code. For other providers (C
 
 ### Running examples locally
 
-Examples import from `'evalkit'` (the published package name). To run them during development with path mapping:
+Examples import from `'@sunil-khan/evalkit'` (the published package name). To run them during development with path mapping:
 
 1. Create a `tsconfig.examples.json`:
 
@@ -365,7 +365,7 @@ Examples import from `'evalkit'` (the published package name). To run them durin
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "evalkit": ["./src/index.ts"]
+      "@sunil-khan/evalkit": ["./src/index.ts"]
     }
   },
   "include": ["examples/**/*.ts"]
@@ -497,14 +497,16 @@ export default defineConfig({
 | `--verbose` | `-v` | Show detailed output |
 | `--threshold <n>` | `-t` | Min pass rate (0..1), fail if below |
 | `--output <path>` | `-o` | JSON output file path |
-| `--fail-on-error` | | Exit 1 on scorer errors |
+| `--fail-on-error` | | Exit 2 on scorer errors |
+| `--baseline <path>` | `-b` | Baseline report JSON, exit 1 on regression |
+| `--regression-tolerance <n>` | | Allowed drop vs baseline (0..1, default: 0) |
 
 ### Exit Codes
 
 | Code | Meaning |
 |---|---|
 | 0 | All passed |
-| 1 | Failures or below threshold |
+| 1 | Failures, below threshold, or regression against baseline |
 | 2 | Scorer errors (with `--fail-on-error`) |
 | 3 | Config/file error |
 
@@ -633,7 +635,7 @@ For LLM-as-judge, the judge's reasoning is often more valuable than the score. A
 
 **Why the library ships no built-in adapters**
 
-Bundling provider SDKs would force version dependencies on users who don't need them. If you use OpenAI, you shouldn't pay the bundle cost of the Anthropic SDK. The adapter pattern keeps the core zero-dependency-at-runtime while making provider integration trivially easy via the example adapters.
+Bundling provider SDKs would force version dependencies on users who don't need them. If you use OpenAI, you shouldn't pay the bundle cost of the Anthropic SDK. The adapter pattern keeps the core free of provider SDKs while making provider integration trivially easy via the example adapters.
 
 **Why `composite` redistributes weight on scorer error**
 
@@ -643,14 +645,10 @@ Silently assigning `0` to a failed scorer's weight would cause the composite to 
 
 ## Roadmap
 
-**v0.2.0**
-- `selfConsistency` option on `llmJudge` — run the judge N times and average scores, reporting variance (calibrated uncertainty)
-- `jsonReporter` with structured diffing for regression detection across runs
-- Structured output mode for providers that support function calling / response schemas natively
-
-**v0.3.0**
-- CLI: `evalkit run <suite-file>` for running suites without writing a script
-- Dataset loading from JSONL/CSV for large offline evaluations
+**Next**
+- `selfConsistency` option on `llmJudge`: run the judge N times and report variance
+- Timeouts and result caching for model calls
+- JUnit reporter and a GitHub Action
 - Trace-level evaluation (multi-turn conversations, tool-use chains)
 
 **Not planned for v1**

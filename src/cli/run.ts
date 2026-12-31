@@ -132,7 +132,7 @@ export async function runCommand(options: RunOptions): Promise<number> {
       tolerance: config.regressionTolerance,
     });
 
-    process.stdout.write(formatRegressionSummary(regressionResult) + "\n");
+    process.stdout.write(`${formatRegressionSummary(regressionResult)}\n`);
 
     if (regressionResult.regressed) {
       regressionDetected = true;
